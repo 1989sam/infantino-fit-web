@@ -3,6 +3,8 @@
 Version web (iPhone / tout navigateur) d'Infantino-Fit, l'app de suivi musculation hors ligne.
 La version Android (APK) est dans le dépôt [infantino-fit](https://github.com/1989sam/infantino-fit).
 
+📖 **[Manuel d'utilisation](MANUEL.md)**
+
 ## Installer sur iPhone
 1. Ouvre **https://1989sam.github.io/infantino-fit-web/** dans **Safari**
 2. Touche **Partager** (carré avec flèche ↑) → **Sur l'écran d'accueil**
