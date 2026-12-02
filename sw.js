@@ -1,5 +1,5 @@
 /* Service worker Infantino-Fit Web : fonctionnement hors ligne */
-const VERSION = 'ifw-1.1.0';
+const VERSION = 'ifw-1.1.1';
 const CORE = VERSION + '-core';
 const IMG = 'ifw-img';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'program.js', 'logo.png',
