@@ -43,6 +43,33 @@ const COLORS = ['#e3242f', '#2f8cff', '#19b36b', '#f5a623', '#a259ff', '#ff5fa2'
 const MEAS = [['weight', 'Poids', 'kg'], ['fat', 'Masse grasse', '%'], ['waist', 'Tour de taille', 'cm'], ['chest', 'Poitrine', 'cm'], ['arm', 'Bras', 'cm'], ['thigh', 'Cuisse', 'cm'], ['hips', 'Hanches', 'cm'], ['calf', 'Mollet', 'cm']];
 const WD = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
+/* ---------- version & mises à jour ---------- */
+const WEB_VERSION = { name: '1.1', code: 2 };
+let APP_VER = WEB_VERSION;
+try { if (AND && AND.version) APP_VER = JSON.parse(AND.version()); } catch (e) { }
+let UPD = null, updManual = false, updState = '';
+window.onUpdateInfo = txt => {
+  let info = null; try { info = txt ? JSON.parse(txt) : null; } catch (e) { }
+  if (!info || !info.versionCode) { if (updManual) toast('Vérification impossible (pas de connexion ?)'); updManual = false; return; }
+  S.updLast = Date.now(); save();
+  if (info.versionCode > APP_VER.code) {
+    UPD = info; updState = '';
+    if (updManual || curV().name === 'home') toast('Mise à jour ' + info.versionName + ' disponible');
+    if (['home', 'settings'].includes(curV().name)) rerender();
+  } else { UPD = null; if (updManual) toast('Infantino-Fit est à jour (version ' + APP_VER.name + ')'); }
+  updManual = false;
+};
+window.onUpdateProgress = p => { updState = p >= 100 ? 'Installation…' : 'Téléchargement : ' + p + ' %'; $$('.updState').forEach(el => el.textContent = updState); };
+window.onUpdateError = msg => { updState = ''; toast(msg); $$('.updState').forEach(el => el.textContent = msg); $$('.updBtn').forEach(b => b.disabled = false); };
+function checkUpdate(manual) { if (!AND || !AND.checkUpdate) return; updManual = !!manual; if (manual) toast('Recherche de mise à jour…'); AND.checkUpdate(); }
+function updCard() {
+  if (!UPD) return '';
+  return `<div class="card install"><b>Mise à jour disponible : version ${esc(UPD.versionName)}</b>
+    ${UPD.notes ? `<div class="small muted" style="margin:6px 0 10px;white-space:pre-line">${esc(UPD.notes)}</div>` : ''}
+    <button class="btn green block updBtn" data-a="installUpd">Télécharger et installer</button>
+    <div class="tiny updState" style="margin-top:6px">${esc(updState || 'Tes données sont conservées.')}</div></div>`;
+}
+
 /* ---------- base d'exercices ---------- */
 const DBMAP = {};
 (window.EXDB || []).forEach(e => { DBMAP[e.id] = e; e._s = norm((e.fr || '') + ' ' + e.en); });
@@ -73,7 +100,7 @@ let S;
 function defaults() {
   return {
     v: 1, created: Date.now(),
-    settings: { rest: 90, sound: true, vibrate: true, keepOn: true, days: [1, 2, 3, 4, 5], goal: 5 },
+    settings: { rest: 90, sound: true, vibrate: true, keepOn: true, days: [1, 2, 3, 4, 5], goal: 5, autoUpdate: true },
     templates: [], rotation: [], customEx: [], workouts: [], body: [], active: null
   };
 }
@@ -242,6 +269,7 @@ SCREENS.home = () => {
   const planToday = isPlanDay(new Date());
   let heroLbl = planToday && !doneToday ? 'Séance du jour' : doneToday ? 'Bravo, séance faite aujourd\'hui 💪' : 'Jour de repos — prochaine séance';
   let h = '';
+  h += updCard();
   if (!AND && !IS_STANDALONE) {
     h += IS_IOS ? `<div class="card install small">📲 <b>Installe l'app sur ton iPhone</b><br>Dans Safari, touche <b>Partager</b> (carré avec flèche ↑) puis <b>Sur l'écran d'accueil</b>. Tes données seront mieux protégées et l'app s'ouvrira en plein écran.</div>`
       : `<div class="card install small">📲 <b>Installe l'app</b> : menu du navigateur → <b>Ajouter à l'écran d'accueil</b>.</div>`;
@@ -893,6 +921,12 @@ SCREENS.settings = () => {
     ${AND ? '' : `<div class="sec">Hors ligne</div><div class="card"><div class="small muted" id="imgStatus">Photos d'exercices : vérification…</div>
     <button class="btn block" style="margin-top:10px" data-a="cacheImgs">⬇️ Télécharger toutes les photos (≈ 13 Mo)</button>
     <p class="tiny" style="margin:8px 2px 0">À faire une fois en Wi-Fi : l'app marchera ensuite entièrement sans réseau à la salle.</p></div>`}
+    <div class="sec">Mises à jour</div><div class="card">
+    <div class="kv"><span>Version installée</span><b>${esc(APP_VER.name)}${AND ? '' : ' (web)'}</b></div>
+    ${AND ? `${sw('autoUpdate', 'Vérifier automatiquement', 'Cherche les nouvelles versions sur GitHub (dépôt 1989sam/infantino-fit)')}
+    ${UPD ? updCard() : `<button class="btn block" data-a="checkUpd" style="margin-top:6px">Vérifier maintenant</button>`}
+    ${S.updLast ? `<p class="tiny" style="margin:8px 2px 0">Dernière vérification : ${new Date(S.updLast).toLocaleString('fr-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>` : ''}`
+    : `<p class="small muted" style="margin:8px 2px 0">La version web se met à jour toute seule depuis GitHub à chaque ouverture avec Internet.</p>`}</div>
     <div class="sec">Sauvegarde & export</div><div class="card">
     <button class="btn block" data-a="exportJson">💾 Sauvegarde complète (.json)</button>
     <p class="tiny" style="margin:6px 2px 12px">Tout : programmes, historique, mensurations, exercices perso. À garder pour changer de téléphone.</p>
@@ -904,7 +938,7 @@ SCREENS.settings = () => {
     <div class="kv"><span>Séances enregistrées</span><b>${S.workouts.length}</b></div><div class="kv"><span>Programmes</span><b>${S.templates.length}</b></div>
     <div class="kv"><span>Exercices perso</span><b>${S.customEx.length}</b></div><div class="kv"><span>Mesures corporelles</span><b>${S.body.length}</b></div>
     <button class="btn ghost block" style="margin-top:10px" data-a="restoreProgram">↺ Réinstaller le programme de départ (J1 à J5)</button></div>
-    <div class="card tiny" style="text-align:center;line-height:1.6"><img src="logo.png" style="width:64px;border-radius:14px"><br><b style="color:var(--tx)">Infantino-Fit ${AND ? '' : 'Web '}1.0</b><br>
+    <div class="card tiny" style="text-align:center;line-height:1.6"><img src="logo.png" style="width:64px;border-radius:14px"><br><b style="color:var(--tx)">Infantino-Fit ${AND ? '' : 'Web '}${esc(APP_VER.name)}</b><br>
     Photos et descriptions d'exercices : Free Exercise DB (domaine public).<br>Toutes les données restent sur ton téléphone.</div>`;
   return h;
 };
@@ -1194,6 +1228,13 @@ const ACT = {
   rotToggle: el => { const r = S.rotation; const i = r.indexOf(el.dataset.id); if (i >= 0) r.splice(i, 1); else r.push(el.dataset.id); save(); closeSheet(); rerender(); },
   exportJson: () => exportJson(),
   cacheImgs: () => cacheAllImages(true),
+  checkUpd: () => checkUpdate(true),
+  installUpd: el => {
+    if (!UPD || !AND) return;
+    if (S.active) { toast('Termine ta séance avant de mettre à jour'); return; }
+    saveNow(); $$('.updBtn').forEach(b => b.disabled = true); window.onUpdateProgress(0);
+    AND.downloadUpdate(UPD.apk);
+  },
   importJson: () => { if (AND) AND.importFile(); else $('#fileIn').click(); },
   exportCsv: () => { if (!S.workouts.length) { toast('Aucune séance à exporter'); return; } exportCsv(); },
   exportBodyCsv: () => { if (!S.body.length) { toast('Aucune mesure à exporter'); return; } exportBodyCsv(); },
@@ -1218,11 +1259,14 @@ if (S.active) {
   else if (tm) delete S.active.timer;
 }
 render(true);
+if (AND && S.settings.autoUpdate && Date.now() - (S.updLast || 0) > 6 * 3600e3) setTimeout(() => checkUpdate(false), 2500);
 if (!AND && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then(() => {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if (IS_STANDALONE && !S.imgCached) navigator.serviceWorker.ready.then(() => setTimeout(() => cacheAllImages(false), 1500));
   }).catch(() => { });
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) toast('Infantino-Fit a été mis à jour'); });
   navigator.serviceWorker.addEventListener('message', ev => {
     const d = ev.data; if (!d || d.type !== 'imgProgress') return;
     const el = $('#imgStatus'); if (el) el.textContent = `Photos d'exercices : ${d.done} / ${d.total} téléchargées`;
